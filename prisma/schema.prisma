@@ -1,0 +1,91 @@
+// =============================================================================
+// prisma/schema.prisma  -  DESCRICAO DO BANCO DE DADOS
+// =============================================================================
+// Aqui descrevemos as tabelas como "models". O Prisma le este arquivo e:
+//   1) gera as migracoes SQL (npx prisma migrate dev)
+//   2) gera o client TypeScript com autocomplete (npx prisma generate)
+//
+// DER deste projeto (4 tabelas):
+//
+//   usuarios 1 ──── 1 perfis            (relacao 1:1)
+//   usuarios 1 ──── N pedidos           (relacao 1:N)
+//   produtos 1 ──── N pedidos           (relacao 1:N)
+//   usuarios N ──── N produtos          (relacao N:N, atraves de "pedidos")
+//
+// Sobre o N:N: um usuario compra VARIOS produtos e um produto e comprado por VARIOS
+// usuarios. Em SQL isso exige uma tabela intermediaria. Aqui a tabela
+// "pedidos" faz esse papel e ainda guarda dados proprios da relacao
+// (data do pedido e data da entrega) - e a chamada N:N EXPLICITA.
+
+// ---- generator: ONDE e COMO gerar o client TypeScript -----------------------
+generator client {
+  // "prisma-client" e o gerador novo do Prisma 7 (o antigo era "prisma-client-js").
+  provider     = "prisma-client"
+  // O client agora e gerado DENTRO do nosso projeto (e nao em node_modules).
+  output       = "../src/generated/prisma"
+  // Formato dos modulos gerados: CommonJS (o mesmo do "require" que o Nest usa).
+  moduleFormat = "cjs"
+}
+
+// ---- datasource: QUAL banco -------------------------------------------------
+// So informamos o tipo. A URL fica no prisma.config.ts (novidade do Prisma 7).
+datasource db {
+  provider = "postgresql"
+}
+
+// ---- Tabela USUARIOS --------------------------------------------------------
+model Usuario {
+  id       Int      @id @default(autoincrement()) // chave primaria, auto-incremento
+  nome     String
+  email    String   @unique                        // nao pode repetir
+  senha    String                                  // guardamos o HASH do bcrypt, nunca a senha pura
+  perfil   Perfil?                                 // 1:1 -> o "?" diz que o usuario PODE nao ter perfil
+  pedidos  Pedido[]                                // 1:N -> um usuario tem uma LISTA de pedidos
+
+  @@map("usuarios") // nome REAL da tabela no PostgreSQL
+}
+
+// ---- Tabela PERFIS (1:1 com usuarios) ---------------------------------------
+model Perfil {
+  id        Int     @id @default(autoincrement())
+  telefone  String? // "?" = opcional (aceita NULL)
+  endereco  String?
+
+  // Chave estrangeira. O @unique e o que transforma o 1:N em 1:1:
+  // como usuarioId nao pode repetir, cada usuario tem NO MAXIMO um perfil.
+  usuarioId Int     @unique
+  // onDelete: Cascade -> se o usuario for apagado, o perfil dele e apagado junto.
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@map("perfis")
+}
+
+// ---- Tabela PRODUTOS --------------------------------------------------------
+// (Sem tabelas Categoria/Fornecedor: aqui a categoria e apenas um texto.)
+model Produto {
+  id        Int      @id @default(autoincrement())
+  nome      String
+  categoria String
+  codigo    String?  @unique // opcional, mas se vier nao pode repetir
+  preco     Float
+  estoque   Int      @default(1) // quantas unidades estao disponiveis
+  pedidos   Pedido[] // 1:N -> um produto aparece em varios pedidos
+
+  @@map("produtos")
+}
+
+// ---- Tabela PEDIDOS (liga usuarios <-> produtos: N:N) ----------------------
+model Pedido {
+  id          Int       @id @default(autoincrement())
+  quantidade  Int       @default(1)
+  dataPedido  DateTime  @default(now()) // preenchido sozinho com a data/hora atual
+  dataEntrega DateTime? // NULL = ainda nao entregue
+
+  usuarioId Int
+  produtoId Int
+  // As duas chaves estrangeiras abaixo formam o N:N entre Usuario e Produto.
+  usuario   Usuario @relation(fields: [usuarioId], references: [id])
+  produto   Produto @relation(fields: [produtoId], references: [id])
+
+  @@map("pedidos")
+}
