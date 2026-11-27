@@ -76,7 +76,7 @@ Fluxo: registrar (POST /auth/register) -> logar (POST /auth/login) -> receber o 
 Testes realizados via terminal com curl (ou Insomnia / Postman / Thunder Client).
 
 ## Integrantes
-- Igor (complete com seu nome completo e o da dupla, se houver)
+- Igor e Lucas Scott
 
 ## Licenca
 Projeto desenvolvido exclusivamente para fins academicos na disciplina de Backend do IFRS.
